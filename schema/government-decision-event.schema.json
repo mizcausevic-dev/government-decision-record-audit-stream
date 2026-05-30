@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mizcausevic-dev/government-decision-record-audit-stream/blob/main/schema/government-decision-event.schema.json",
+  "title": "Government Decision Record Audit Event",
+  "description": "Hash-chained append-only ledger event describing which AI tool read which federal / state / local government decision record, when, under which OMB M-24-10 / OMB M-24-18 / AI Bill of Rights / Section 508 / Privacy Act / FOIA / NIST AI RMF / EO 14110 / EO 14179 / state-government-AI-law regulatory basis, under which buyer-published Decision Card. Covers federal benefit determinations (SSA, VA, IRS, USDA, HUD), federal contracting recommendations (GSA, DoD, civilian-agency contracting), FOIA processing, IRS / SSA / VA / DHS / state-Medicaid decision support, and state/local government AI use cases — all under one schema with kind enum branching. Designed to bridge federal-agency case-management semantics + state public-records semantics to the Kinetic Gain Protocol Suite audit-stream spine.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "timestamp",
+    "kind",
+    "source",
+    "subject_ref",
+    "resource",
+    "action",
+    "outcome",
+    "agent",
+    "regulatory_basis",
+    "decision_card_ref",
+    "prev_hash",
+    "hash"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "event_id":                  {"type": "string", "minLength": 1, "description": "UUID v7 or similar monotonic ID"},
+    "timestamp":                 {"type": "string", "format": "date-time"},
+    "kind": {
+      "type": "string",
+      "enum": [
+        "govtech.benefit-determination.application-read",
+        "govtech.benefit-determination.recommendation-produced",
+        "govtech.benefit-determination.adverse-action-evaluated",
+        "govtech.benefit-determination.continuing-eligibility-evaluated",
+        "govtech.federal-contracting.proposal-read",
+        "govtech.federal-contracting.recommendation-produced",
+        "govtech.federal-contracting.award-evaluated",
+        "govtech.foia.request-read",
+        "govtech.foia.response-recommended",
+        "govtech.foia.exemption-applied",
+        "govtech.tax-administration.return-flagged",
+        "govtech.law-enforcement.investigation-triaged",
+        "govtech.public-services-chatbot.interaction-completed",
+        "govtech.regulatory-permit.application-read",
+        "govtech.regulatory-permit.recommendation-produced",
+        "govtech.deletion-requested"
+      ]
+    },
+    "source":                    {"type": "string", "minLength": 1, "description": "The system that emitted the event (e.g. 'prfsa-case-mgmt-platform', 'vendorg-govdecide-3.x')"},
+    "subject_ref": {
+      "type": "object",
+      "required": ["scheme", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "scheme": {"type": "string", "enum": ["case-number-tokenized", "applicant-id-tokenized", "veteran-id-tokenized", "tax-account-id-tokenized", "vendor-duns-tokenized", "vendor-uei-tokenized", "permit-application-id-tokenized", "foia-request-id-tokenized", "internal-tokenized"]},
+        "value":  {"type": "string", "minLength": 1, "description": "Tokenized subject identifier — RAW SSN, ITIN, EIN, DUNS, UEI, alien-number, name, DOB MUST NOT appear"}
+      }
+    },
+    "agency": {
+      "type": "object",
+      "required": ["jurisdiction", "agency_code"],
+      "additionalProperties": false,
+      "properties": {
+        "jurisdiction":     {"type": "string", "enum": ["federal", "state", "local", "tribal", "territorial"]},
+        "agency_code":      {"type": "string", "description": "e.g. 'SSA', 'VA', 'IRS', 'USDA-FNS', 'HUD', 'DHS', 'DoD', 'GSA', 'CA-DHCS', 'NYC-HRA'"},
+        "agency_name":      {"type": "string"},
+        "is_safety_impacting":{"type": "boolean", "description": "OMB M-24-10 §5(c): safety-impacting AI per the minimum-practices framework"},
+        "is_rights_impacting":{"type": "boolean", "description": "OMB M-24-10 §5(d): rights-impacting AI per the minimum-practices framework"}
+      }
+    },
+    "resource": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type":           {"type": "string", "enum": ["benefit-application", "continuing-eligibility-renewal", "appeal-record", "federal-contract-proposal", "federal-contract-past-performance", "foia-request", "foia-responsive-record", "tax-return", "investigation-record", "permit-application", "agency-chatbot-transcript", "external-data-feed", "adverse-action-notice", "section-508-accessibility-finding"]},
+        "id_tokenized":   {"type": "string", "minLength": 1, "description": "Tokenized resource ID"},
+        "fields_accessed":{"type": "array", "items": {"type": "string"}, "description": "Logical field names accessed"},
+        "classification_level": {"type": "string", "enum": ["UNCLASSIFIED", "CUI", "CONFIDENTIAL", "SECRET", "TOP-SECRET"], "description": "Per E.O. 13526 (classified) and 32 CFR Part 2002 (CUI). AI tool clearance level must meet or exceed this"}
+      }
+    },
+    "action": {
+      "type": "string",
+      "enum": ["C", "R", "U", "D", "E"]
+    },
+    "outcome": {
+      "type": "string",
+      "enum": ["0", "4", "8", "12"]
+    },
+    "agent": {
+      "type": "object",
+      "required": ["ai_tool_card_url", "ai_decision_card_url"],
+      "additionalProperties": false,
+      "properties": {
+        "ai_tool_card_url":     {"type": "string", "format": "uri"},
+        "ai_decision_card_url": {"type": "string", "format": "uri"},
+        "principal":            {"type": "string", "description": "OPTIONAL — actor on whose behalf the AI tool acted (case worker, contracting officer, FOIA officer, agent)"},
+        "agent_clearance_level":{"type": "string", "enum": ["UNCLASSIFIED", "CUI", "CONFIDENTIAL", "SECRET", "TOP-SECRET"], "description": "AI tool's authorized clearance level; must meet or exceed resource.classification_level"},
+        "fedramp_authorization": {"type": "string", "enum": ["FEDRAMP-LI-SAAS", "FEDRAMP-MODERATE", "FEDRAMP-HIGH", "FEDRAMP-HIGH-PLUS-DOD-IL5", "AGENCY-ATO", "NONE-NOT-FEDERAL"], "description": "OPTIONAL — FedRAMP authorization level of the AI tool's hosting platform"},
+        "federal_ai_use_case_inventory_entry": {"type": "string", "format": "uri", "description": "Required per OMB M-24-10 §3(a): link to the agency's Federal AI Use Case Inventory entry for this AI tool"}
+      }
+    },
+    "regulatory_basis": {
+      "type": "object",
+      "required": ["code"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "omb-m-24-10-rights-impacting-minimum-practice",
+            "omb-m-24-10-safety-impacting-minimum-practice",
+            "omb-m-24-10-impact-assessment-required",
+            "omb-m-24-10-ongoing-monitoring-required",
+            "omb-m-24-10-waiver-granted",
+            "omb-m-24-18-ai-procurement-clause",
+            "ai-bill-of-rights-blueprint",
+            "section-508-accessibility-compliant",
+            "privacy-act-1974-routine-use",
+            "foia-exemption-applied",
+            "nist-ai-rmf-1-0-profile",
+            "eo-14110-safe-secure-trustworthy-ai",
+            "eo-14179-superseding-portions-of-14110",
+            "state-government-ai-statute",
+            "agency-ai-policy-internal",
+            "judicial-order-or-subpoena"
+          ]
+        },
+        "citation":         {"type": "string"},
+        "consent_record_uri":{"type": "string", "format": "uri"}
+      }
+    },
+    "decision_card_ref":       {"type": "string", "format": "uri"},
+    "records_of_disclosure_status": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logged_in_privacy_act_disclosure_log":{"type": "boolean", "description": "Whether this event is captured in the agency's Privacy Act 5 USC §552a(c) accounting of disclosures"},
+        "logged_in_foia_processing_log":       {"type": "boolean", "description": "Whether this event is captured in the agency's FOIA processing log"},
+        "logged_in_section_508_compliance_log":{"type": "boolean", "description": "Whether this event is captured in the agency's Section 508 accessibility compliance log"},
+        "log_entry_uri":                       {"type": "string", "format": "uri"}
+      }
+    },
+    "purpose_of_use":          {"type": "string", "description": "Free-text purpose statement (e.g. 'SSDI initial benefit determination', 'GSA federal contract source-selection support')"},
+    "redaction_applied":       {"type": "array", "items": {"type": "string"}, "description": "Which fields were tokenized / hashed / redacted before reaching the AI tool"},
+    "ai_recommendation": {
+      "type": "object",
+      "description": "OPTIONAL — present on *.recommendation-produced + *.response-recommended + *.flagged + *.triaged events. Never autonomous on adverse-action — that requires a human federal/state/local agency officer.",
+      "additionalProperties": false,
+      "properties": {
+        "recommendation":            {"type": "string", "enum": ["approve", "approve-with-conditions", "deny", "refer-to-human", "investigate-further", "no-action", "release-with-redaction", "withhold-fully", "withhold-partially", "schedule-hearing"]},
+        "reason_codes":              {"type": "array", "items": {"type": "string"}, "description": "Reason codes per the agency's reason-code dictionary"},
+        "model_version":             {"type": "string"},
+        "model_confidence":          {"type": "number", "minimum": 0, "maximum": 1},
+        "human_agency_officer_required": {"type": "boolean", "description": "MUST be true on any event whose recommendation could trigger an adverse government action (OMB M-24-10 §5(d) rights-impacting AI human-review expectation)"}
+      }
+    },
+    "section_508_attestation": {
+      "type": "object",
+      "description": "OPTIONAL — present when AI tool produces public-facing or consumer-facing output that must conform to Section 508",
+      "additionalProperties": false,
+      "properties": {
+        "output_format_section_508_compliant": {"type": "boolean"},
+        "wcag_2_1_aa_attestation_uri":          {"type": "string", "format": "uri"}
+      }
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_ip_hashed":      {"type": "string"},
+        "tls_version":           {"type": "string"}
+      }
+    },
+    "signature": {
+      "type": "object",
+      "required": ["algorithm", "signer_key_uri", "signature_b64"],
+      "additionalProperties": false,
+      "properties": {
+        "algorithm":     {"type": "string", "const": "ed25519"},
+        "signer_key_uri":{"type": "string", "format": "uri"},
+        "signature_b64": {"type": "string"}
+      }
+    },
+    "prev_hash":               {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "hash":                    {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

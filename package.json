@@ -1,0 +1,16 @@
+{
+  "name": "government-decision-record-audit-stream",
+  "version": "0.1.0",
+  "description": "GovTech audit-stream Operator: per-federal/state/local AI decision-record events hash-chained for OMB M-24-10 + AI Bill of Rights + Section 508 + Privacy Act + FOIA + NIST AI RMF + EO 14110/14179 + state-government-AI-law evidence.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:examples": "node src/build-examples.mjs",
+    "verify": "node src/verify.mjs examples/prfsa-govdecide-2026q4-stream.ndjson",
+    "test": "npm run build:examples && npm run verify"
+  },
+  "dependencies": {
+    "ajv": "^8.17.0",
+    "ajv-formats": "^3.0.1"
+  }
+}
